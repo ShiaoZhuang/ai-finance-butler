@@ -64,4 +64,39 @@ final class AIFinanceButlerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["API 原始返回"].exists)
         XCTAssertTrue(app.buttons["清除 API 原始返回"].exists)
     }
+
+    func testTransactionCanRevealDeleteActionBySwipingLeft() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-uiTestDemoData"]
+        app.launch()
+
+        let transaction = app.staticTexts["午饭"]
+        XCTAssertTrue(transaction.waitForExistence(timeout: 5))
+        transaction.swipeLeft()
+
+        let delete = app.buttons["删除明细：午饭"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.tap()
+        XCTAssertTrue(transaction.waitForNonExistence(timeout: 3))
+    }
+
+    func testAIResultCardCanBeDismissedWithSwipe() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting"]
+        app.launch()
+
+        let input = app.textFields["AI 记账输入"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("午饭32")
+        app.buttons["发送"].tap()
+
+        let status = app.staticTexts["已记账"]
+        XCTAssertTrue(status.waitForExistence(timeout: 8))
+        let dragStart = status.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let dragEnd = dragStart.withOffset(CGVector(dx: 0, dy: 120))
+        dragStart.press(forDuration: 0.05, thenDragTo: dragEnd)
+        XCTAssertTrue(status.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["撤销本次 AI 操作"].exists)
+    }
 }

@@ -15,6 +15,7 @@ struct LedgerHomeView: View {
     @State private var showConversationHistory = false
     @State private var editingTransaction: LedgerTransaction?
     @State private var scrollTarget: UUID?
+    @State private var deleteError: String?
 
     private var categoryMap: [UUID: LedgerCategory] { Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0) }) }
     private var monthWindow: MonthWindow { .containing(selectedMonth) }
@@ -60,10 +61,13 @@ struct LedgerHomeView: View {
                             ForEach(groups, id: \.0) { day, items in
                                 Section {
                                     ForEach(items) { item in
-                                        Button { editingTransaction = item } label: {
+                                        SwipeToDeleteRow(
+                                            accessibilityName: item.title,
+                                            onTap: { editingTransaction = item },
+                                            onDelete: { deleteTransaction(item) }
+                                        ) {
                                             TransactionRow(item: item, category: categoryMap[item.categoryID])
                                         }
-                                        .buttonStyle(.plain)
                                         .id(item.id)
                                     }
                                 } header: {
@@ -150,6 +154,14 @@ struct LedgerHomeView: View {
             } message: {
                 Text(environment.bootstrapError ?? "未知错误")
             }
+            .alert("无法删除明细", isPresented: Binding(
+                get: { deleteError != nil },
+                set: { if !$0 { deleteError = nil } }
+            )) {
+                Button("知道了", role: .cancel) {}
+            } message: {
+                Text(deleteError ?? "未知错误")
+            }
         }
     }
 
@@ -168,6 +180,14 @@ struct LedgerHomeView: View {
 
     private func dismissKeyboard() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
+    private func deleteTransaction(_ item: LedgerTransaction) {
+        do {
+            try environment.repository.delete(id: item.id)
+        } catch {
+            deleteError = error.localizedDescription
+        }
     }
 }
 
@@ -278,6 +298,73 @@ private struct TransactionRow: View {
             Divider().padding(.leading, 72)
         }
         .contentShape(Rectangle())
+    }
+}
+
+private struct SwipeToDeleteRow<Content: View>: View {
+    private let revealWidth: CGFloat = 84
+    let accessibilityName: String
+    let onTap: () -> Void
+    let onDelete: () -> Void
+    @ViewBuilder let content: Content
+
+    @State private var settledOffset: CGFloat = 0
+    @GestureState private var dragOffset: CGFloat = 0
+
+    private var displayedOffset: CGFloat {
+        min(0, max(-revealWidth, settledOffset + dragOffset))
+    }
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            content
+                .offset(x: displayedOffset)
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 12)
+                        .updating($dragOffset) { value, state, _ in
+                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            state = value.translation.width
+                        }
+                        .onEnded { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            let projected = settledOffset + value.predictedEndTranslation.width
+                            withAnimation(LedgerTheme.ease) {
+                                settledOffset = projected < -revealWidth * 0.45 ? -revealWidth : 0
+                            }
+                        }
+                        .exclusively(before:
+                            TapGesture().onEnded {
+                                if settledOffset < 0 {
+                                    withAnimation(LedgerTheme.ease) { settledOffset = 0 }
+                                } else {
+                                    onTap()
+                                }
+                            }
+                        )
+                )
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(named: "打开明细", onTap)
+
+            if displayedOffset < -1 {
+                Button(role: .destructive) {
+                    onDelete()
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: "trash.fill")
+                        Text("删除").font(.caption.bold())
+                    }
+                    .frame(width: revealWidth)
+                    .frame(maxHeight: .infinity)
+                    .foregroundStyle(.white)
+                    .background(Color.red)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("删除明细：\(accessibilityName)")
+            }
+        }
+        .clipped()
     }
 }
 

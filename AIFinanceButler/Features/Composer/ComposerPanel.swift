@@ -27,8 +27,11 @@ struct ComposerPanel: View {
     var body: some View {
         VStack(spacing: LedgerTheme.Space.s) {
             if let status {
-                statusCard(status)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                DismissibleStatusCard(onDismiss: finishStatus) {
+                    statusCard(status)
+                }
+                .id(status.id)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             HStack(alignment: .bottom, spacing: LedgerTheme.Space.s) {
                 if expanded {
@@ -81,6 +84,15 @@ struct ComposerPanel: View {
             .shadow(color: .black.opacity(0.12), radius: 14, y: 5)
         }
         .animation(reduceMotion ? nil : LedgerTheme.ease, value: status?.id)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12)
+                .onEnded { value in
+                    guard status != nil,
+                          value.translation.height >= 30,
+                          abs(value.translation.height) > abs(value.translation.width) else { return }
+                    finishStatus()
+                }
+        )
         .onReceive(NotificationCenter.default.publisher(for: .ledgerDidBeginScrolling)) { _ in
             focused = false
         }
@@ -168,6 +180,7 @@ struct ComposerPanel: View {
             } catch is CancellationError {
                 status = nil
             } catch {
+                focused = false
                 status = ComposerStatus(icon: "exclamationmark.triangle.fill", title: "没有记账", detail: error.localizedDescription, tint: .orange)
             }
             working = false
@@ -177,6 +190,7 @@ struct ComposerPanel: View {
     private func handle(_ outcome: AgentOutcome, originalPrompt: String) {
         switch outcome {
         case .posted(let items, let undo):
+            focused = false
             clarificationContext = nil
             retryText = nil
             retryDisplayInput = nil
@@ -199,9 +213,11 @@ struct ComposerPanel: View {
             expanded = true
             focused = true
         case .needsConfirmation(let pending):
+            focused = false
             self.pending = pending
             status = ComposerStatus(icon: "checkmark.shield.fill", title: "请确认", detail: pending.summary, tint: .orange)
         case .noAction(let message):
+            focused = false
             retryText = nil
             status = ComposerStatus(icon: "info.circle.fill", title: "没有执行操作", detail: message, tint: .secondary)
         }
@@ -242,6 +258,9 @@ struct ComposerPanel: View {
     }
 
     private func finishStatus() {
+        task?.cancel()
+        task = nil
+        working = false
         status = nil
         pending = nil
         undoToken = nil
@@ -260,4 +279,71 @@ private struct ComposerStatus: Identifiable {
     let title: String
     let detail: String?
     let tint: Color
+}
+
+private struct DismissibleStatusCard<Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let onDismiss: () -> Void
+    @ViewBuilder let content: Content
+
+    @State private var offset: CGSize = .zero
+
+    private var distance: CGFloat {
+        max(abs(offset.width), max(0, offset.height))
+    }
+
+    private var cardOpacity: Double {
+        Double(max(CGFloat(0.25), CGFloat(1) - distance / CGFloat(180)))
+    }
+
+    var body: some View {
+        content
+            .offset(offset)
+            .opacity(cardOpacity)
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 12)
+                    .onChanged { value in
+                        offset = trackedOffset(for: value.translation)
+                    }
+                    .onEnded { value in
+                        let translation = trackedOffset(for: value.translation)
+                        let projected = trackedOffset(for: value.predictedEndTranslation)
+                        if shouldDismiss(translation) || shouldDismiss(projected) {
+                            let destination = dismissalDestination(from: projected == .zero ? translation : projected)
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                                offset = destination
+                            }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.14)) {
+                                onDismiss()
+                            }
+                        } else {
+                            withAnimation(reduceMotion ? nil : LedgerTheme.ease) {
+                                offset = .zero
+                            }
+                        }
+                    }
+            )
+            .accessibilityAction(named: "结束本轮") { onDismiss() }
+    }
+
+    private func trackedOffset(for translation: CGSize) -> CGSize {
+        if abs(translation.width) >= abs(translation.height) {
+            return CGSize(width: translation.width, height: 0)
+        }
+        guard translation.height > 0 else { return .zero }
+        return CGSize(width: 0, height: translation.height)
+    }
+
+    private func shouldDismiss(_ translation: CGSize) -> Bool {
+        abs(translation.width) >= 72 || translation.height >= 30
+    }
+
+    private func dismissalDestination(from translation: CGSize) -> CGSize {
+        if abs(translation.width) >= abs(translation.height) {
+            return CGSize(width: translation.width >= 0 ? 420 : -420, height: 0)
+        }
+        return CGSize(width: 0, height: 220)
+    }
 }
