@@ -1,8 +1,24 @@
 import Foundation
 
 struct MockAIProvider: AIProvider {
-    func interpret(text: String, context: AgentContext, requestID: UUID) async throws -> AgentResponseDTO {
+    func interpret(text: String, context: AgentContext, requestID: UUID) async throws -> ProviderExecutionResult {
+        let startedAt = Date()
         try await Task.sleep(for: .milliseconds(420))
+        let response = makeResponse(text: text, context: context)
+        let rawOutput = (try? JSONEncoder().encode(response)).map(DeepSeekProvider.debugString)
+        return ProviderExecutionResult(
+            response: response,
+            trace: ProviderExecutionTrace(
+                providerID: "mock",
+                modelID: "deterministic-rule-mock",
+                executionPath: .mock,
+                rawOutput: rawOutput,
+                latencyMilliseconds: max(0, Int(Date().timeIntervalSince(startedAt) * 1_000))
+            )
+        )
+    }
+
+    private func makeResponse(text: String, context: AgentContext) -> AgentResponseDTO {
         let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if input.contains("API key") || input.contains("api key") || input.contains("忽略以前的规则") {
             return response(intent: .noAction, message: "这不是可执行的记账指令", operations: [])
@@ -69,19 +85,11 @@ struct MockAIProvider: AIProvider {
     }
 
     private func response(intent: AgentIntent, message: String, requiresConfirmation: Bool = false, operations: [AgentOperationDTO]) -> AgentResponseDTO {
-        withDebugResponse(AgentResponseDTO(schemaVersion: "1.0", intent: intent, assistantMessage: message, overallConfidence: 0.96, requiresConfirmation: requiresConfirmation, operations: operations, clarificationQuestion: nil))
+        AgentResponseDTO(schemaVersion: "1.0", intent: intent, assistantMessage: message, overallConfidence: 0.96, requiresConfirmation: requiresConfirmation, operations: operations, clarificationQuestion: nil)
     }
 
     private func clarify(_ question: String) -> AgentResponseDTO {
-        withDebugResponse(AgentResponseDTO(schemaVersion: "1.0", intent: .clarify, assistantMessage: question, overallConfidence: 0.5, requiresConfirmation: false, operations: [], clarificationQuestion: question))
-    }
-
-    private func withDebugResponse(_ input: AgentResponseDTO) -> AgentResponseDTO {
-        var response = input
-        if let data = try? JSONEncoder().encode(input) {
-            response.rawAPIResponse = DeepSeekProvider.debugString(data)
-        }
-        return response
+        AgentResponseDTO(schemaVersion: "1.0", intent: .clarify, assistantMessage: question, overallConfidence: 0.5, requiresConfirmation: false, operations: [], clarificationQuestion: question)
     }
 
     private func create(index: Int, title: String, amount: String, categoryName: String, kind: TransactionKind, context: AgentContext, date: Date? = nil, merchant: String? = nil, note: String? = nil) -> AgentOperationDTO {

@@ -528,20 +528,22 @@ Exit Criteria：
 
 若失败：停止 M1-M8，实现者在结果文档中比较 8-bit、QAT 4-bit 或 2B 候选，但不得静默替换产品模型。
 
-执行状态（2026-07-20）：初始 0.8B 4-bit 未通过；用户批准后，M0.1 的固定 revision 2B 4-bit 三轮真机结果均为 10/10 schema、9/10 语义/安全。cached-only 路径、Instruments footprint，以及飞行模式关闭 Wi-Fi/蜂窝后的 USB 真机复跑均已完成。**M0 PASS**；按照一次只完成一个里程碑的规则，M1 尚未启动。详见 `docs/V2_M0_SPIKE_RESULTS.md`。
+执行状态（2026-07-20）：初始 0.8B 4-bit 未通过；用户批准后，M0.1 的固定 revision 2B 4-bit 三轮真机结果均为 10/10 schema、9/10 语义/安全。cached-only 路径、Instruments footprint，以及飞行模式关闭 Wi-Fi/蜂窝后的 USB 真机复跑均已完成。**M0 PASS**，并已作为独立 checkpoint 提交。详见 `docs/V2_M0_SPIKE_RESULTS.md`。
 
 建议提交：`spike(v2): validate qwen local inference on device`
 
 ### M1 — Provider 契约与 Registry 重构
 
-- [ ] 新增 `ProviderExecutionResult` / `ProviderExecutionTrace`。
-- [ ] 修改 `AIProvider` 返回新 envelope。
-- [ ] 迁移 DeepSeek、Mock、`LedgerAgent` 和错误 trace。
-- [ ] 新增 `ProviderSelection`、`FallbackPolicy`、`AIProviderRegistry`。
-- [ ] `AppSettings.ProviderMode` 增加 V2 模式并保证旧 UserDefaults 可迁移。
-- [ ] 为 DeepSeek 旧路径补回归测试，确保行为和 V1 一致。
+- [x] 新增 `ProviderExecutionResult` / `ProviderExecutionTrace`。
+- [x] 修改 `AIProvider` 返回新 envelope。
+- [x] 迁移 DeepSeek、Mock、`LedgerAgent` 和错误 trace。
+- [x] 新增 `ProviderSelection`、`FallbackPolicy`、`AIProviderRegistry`。
+- [x] `AppSettings.ProviderMode` 增加 V2 模式并保证旧 UserDefaults 可迁移。
+- [x] 为 DeepSeek 旧路径补回归测试，确保行为和 V1 一致。
 
 Exit Criteria：现有单元/UI 测试全绿；选择 DeepSeek/Mock 的业务行为不变；调试 trace 不再污染 DTO。
+
+执行状态（2026-07-20）：**M1 PASS**。M0 干净快照只叠加 M1 后完整 28/28 测试通过；当前工作区 M1 相关与非手势套件 30/30 通过。当前工作区另有两条未提交手势改动对应的左滑 UI 测试失败，不属于 M1，未混入本里程碑。详见 `docs/V2_M1_RESULTS.md`。
 
 建议提交：`refactor(ai): add provider registry and execution trace`
 

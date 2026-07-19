@@ -61,7 +61,6 @@ struct AgentResponseDTO: Codable, Sendable, Equatable {
     let requiresConfirmation: Bool
     let operations: [AgentOperationDTO]
     let clarificationQuestion: String?
-    var rawAPIResponse: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion = "schema_version"
@@ -75,34 +74,62 @@ struct AgentResponseDTO: Codable, Sendable, Equatable {
 }
 
 protocol AIProvider: Sendable {
-    func interpret(text: String, context: AgentContext, requestID: UUID) async throws -> AgentResponseDTO
+    func interpret(text: String, context: AgentContext, requestID: UUID) async throws -> ProviderExecutionResult
 }
 
 enum AIProviderError: LocalizedError, Equatable {
     case missingAPIKey
     case invalidConfiguration
-    case transport(String)
-    case rejected(Int, rawResponse: String? = nil)
-    case emptyContent(rawResponse: String? = nil)
-    case malformedResponse(rawResponse: String? = nil)
+    case transport(String, trace: ProviderExecutionTrace? = nil)
+    case rejected(Int, rawResponse: String? = nil, trace: ProviderExecutionTrace? = nil)
+    case emptyContent(rawResponse: String? = nil, trace: ProviderExecutionTrace? = nil)
+    case malformedResponse(rawResponse: String? = nil, trace: ProviderExecutionTrace? = nil)
 
     var errorDescription: String? {
         switch self {
         case .missingAPIKey: "请先在设置中填写 DeepSeek API Key"
         case .invalidConfiguration: "AI 服务地址或模型配置无效"
         case .transport: "网络连接失败，请稍后重试"
-        case .rejected(let code, _): "AI 服务暂时不可用（\(code)）"
+        case .rejected(let code, _, _): "AI 服务暂时不可用（\(code)）"
         case .emptyContent: "AI 没有返回可用结果，请重试"
         case .malformedResponse: "AI 返回格式无法识别，请重试或手动记账"
         }
     }
 
     var rawAPIResponse: String? {
+        if let rawOutput = executionTrace?.rawOutput { return rawOutput }
         switch self {
-        case .rejected(_, let rawResponse), .emptyContent(let rawResponse), .malformedResponse(let rawResponse):
-            rawResponse
+        case .rejected(_, let rawResponse, _), .emptyContent(let rawResponse, _), .malformedResponse(let rawResponse, _):
+            return rawResponse
         default:
+            return nil
+        }
+    }
+
+    var executionTrace: ProviderExecutionTrace? {
+        switch self {
+        case .transport(_, let trace),
+             .rejected(_, _, let trace),
+             .emptyContent(_, let trace),
+             .malformedResponse(_, let trace):
+            trace
+        case .missingAPIKey, .invalidConfiguration:
             nil
+        }
+    }
+
+    func attachingTrace(_ trace: ProviderExecutionTrace) -> AIProviderError {
+        switch self {
+        case .transport(let message, _):
+            .transport(message, trace: trace)
+        case .rejected(let code, let rawResponse, _):
+            .rejected(code, rawResponse: rawResponse, trace: trace)
+        case .emptyContent(let rawResponse, _):
+            .emptyContent(rawResponse: rawResponse, trace: trace)
+        case .malformedResponse(let rawResponse, _):
+            .malformedResponse(rawResponse: rawResponse, trace: trace)
+        case .missingAPIKey, .invalidConfiguration:
+            self
         }
     }
 }
@@ -121,6 +148,7 @@ struct PendingAgentAction: Identifiable {
     let effectivePrompt: String
     let requestID: UUID
     let summary: String
+    let executionTrace: ProviderExecutionTrace
 }
 
 struct UndoToken {

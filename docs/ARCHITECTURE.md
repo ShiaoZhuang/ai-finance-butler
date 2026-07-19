@@ -20,8 +20,11 @@
 ```text
 Composer 文本
   → AgentContextBuilder（当前时间、时区、实时启用分类、最近 10 条摘要）
-  → AIProvider（Mock 或 DeepSeek）
-  → AgentResponseDTO（schema_version=1.0）
+  → AIProviderRegistry（ProviderSelection / Availability / FallbackPolicy）
+  → AIProvider（Mock、DeepSeek；后续接入本地 provider）
+  → ProviderExecutionResult
+      ├→ AgentResponseDTO（纯业务输出，schema_version=1.0）
+      └→ ProviderExecutionTrace（provider / model / path / latency / raw output）
   → AgentValidator（金额 / 日期 / UUID / 分类类型 / 目标存在性）
   → LedgerAgent 确认策略
   → Repository 写入
@@ -29,6 +32,8 @@ Composer 文本
 ```
 
 Provider 不能拿到 `ModelContext`，也不能直接写数据库。模型给出的 confidence 只是输入之一，不能绕过确定性规则。
+
+新安装默认 `automatic`，但自动模式默认禁止云端回退；只有用户显式授权后才会把 DeepSeek 加入候选。手动选择本地 provider 时，失败不会静默上传到云端。旧 `demo` / `deepSeek` UserDefaults 原值迁移后保持不变。
 
 ### Features
 

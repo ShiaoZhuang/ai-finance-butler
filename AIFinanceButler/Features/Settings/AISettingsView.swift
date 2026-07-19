@@ -13,15 +13,23 @@ struct AISettingsView: View {
                 Picker("模式", selection: $settings.providerMode) {
                     ForEach(AppSettings.ProviderMode.allCases) { Text($0.title).tag($0) }
                 }
-                TextField("服务地址", text: $settings.baseURL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                TextField("模型", text: $settings.modelName).textInputAutocapitalization(.never).autocorrectionDisabled()
-                SecureField("DeepSeek API Key", text: $apiKey).textContentType(.password)
-                Button("保存 API Key", action: saveKey).disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
-                Button {
-                    Task { await testConnection() }
-                } label: {
-                    HStack { Text("测试连通性"); if testing { Spacer(); ProgressView() } }
-                }.disabled(testing || apiKey.isEmpty)
+                if settings.providerMode == .automatic {
+                    Toggle("允许自动回退到 DeepSeek", isOn: $settings.allowAutomaticCloudFallback)
+                    Text("默认只尝试本地服务；开启后才可能把请求发送到云端。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if settings.providerMode == .automatic || settings.providerMode == .deepSeek {
+                    TextField("服务地址", text: $settings.baseURL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField("模型", text: $settings.modelName).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("DeepSeek API Key", text: $apiKey).textContentType(.password)
+                    Button("保存 API Key", action: saveKey).disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button {
+                        Task { await testConnection() }
+                    } label: {
+                        HStack { Text("测试连通性"); if testing { Spacer(); ProgressView() } }
+                    }.disabled(testing || apiKey.isEmpty)
+                }
             }
             Section("确认策略") {
                 Text("只有 schema 可解析、金额和日期合法、分类存在且类型一致、目标账目存在时才可能自动入账。删除始终要求确认；置信度本身不是放行依据。")

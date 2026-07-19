@@ -4,7 +4,9 @@
 
 - Prompt：`ledger-json-1.0`
 - DTO schema：`1.0`
-- Provider：`AIProvider.interpret(text:context:requestID:)`
+- Provider：`AIProvider.interpret(text:context:requestID:) -> ProviderExecutionResult`
+
+`ProviderExecutionResult.response` 是纯 `AgentResponseDTO`；provider/model 身份、执行路径、token/延迟指标与原始输出只存在于 `ProviderExecutionTrace`。成功与已经获得 provider 输出的失败都携带 trace，避免调试字段污染业务 DTO。
 
 ## 最小上下文
 
@@ -76,6 +78,7 @@
 - `thinking.type=disabled`，`max_tokens=1800`，temperature 0.1。
 - 429、5xx 与临时传输错误最多重试 2 次，指数退避加 jitter；4xx 配置错误不重试。
 - 兼容偶发空 content、截断/非法 JSON 和 Markdown fence；原始响应不写日志。
+- HTTP 请求参数和 V1 保持不变；完整原始响应进入 `ProviderExecutionTrace.rawOutput`，不再写入 `AgentResponseDTO`。
 
 ## 固定评测集
 

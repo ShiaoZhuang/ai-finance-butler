@@ -4,12 +4,12 @@ import Foundation
 final class LedgerAgent {
     private let repository: SwiftDataLedgerRepository
     private let settings: AppSettings
-    private let keychain: KeychainStore
+    private let providerRegistry: AIProviderRegistry
 
-    init(repository: SwiftDataLedgerRepository, settings: AppSettings, keychain: KeychainStore) {
+    init(repository: SwiftDataLedgerRepository, settings: AppSettings, providerRegistry: AIProviderRegistry) {
         self.repository = repository
         self.settings = settings
-        self.keychain = keychain
+        self.providerRegistry = providerRegistry
     }
 
     func submit(
@@ -24,12 +24,20 @@ final class LedgerAgent {
         if try repository.contains(requestID: requestID) {
             return .noAction(message: "这条请求已经记过账了")
         }
-        var capturedRawAPIResponse: String?
+        var capturedTrace: ProviderExecutionTrace?
         do {
             let context = try AgentContextBuilder(repository: repository).build(now: now)
-            let provider = try makeProvider()
-            let response = try await provider.interpret(text: normalized, context: context, requestID: requestID)
-            capturedRawAPIResponse = response.rawAPIResponse
+            let resolution = try providerRegistry.resolve(
+                selection: settings.providerMode,
+                fallbackPolicy: settings.fallbackPolicy
+            )
+            let result = try await resolution.provider.interpret(
+                text: normalized,
+                context: context,
+                requestID: requestID
+            )
+            let response = result.response
+            capturedTrace = result.trace
             if response.intent == .clarify {
                 let question = response.clarificationQuestion ?? "请补充这笔账的金额"
                 try? retainConversation(
@@ -38,7 +46,7 @@ final class LedgerAgent {
                     effectivePrompt: normalized,
                     message: question,
                     outcome: .clarified,
-                    rawAPIResponse: response.rawAPIResponse
+                    rawAPIResponse: result.trace.rawOutput
                 )
                 return .clarified(question: question)
             }
@@ -49,7 +57,7 @@ final class LedgerAgent {
                     effectivePrompt: normalized,
                     message: response.assistantMessage,
                     outcome: .noAction,
-                    rawAPIResponse: response.rawAPIResponse
+                    rawAPIResponse: result.trace.rawOutput
                 )
                 return .noAction(message: response.assistantMessage)
             }
@@ -67,14 +75,15 @@ final class LedgerAgent {
                     effectivePrompt: normalized,
                     message: response.assistantMessage,
                     outcome: .pending,
-                    rawAPIResponse: response.rawAPIResponse
+                    rawAPIResponse: result.trace.rawOutput
                 )
                 return .needsConfirmation(PendingAgentAction(
                     response: response,
                     originalInput: recordedInput,
                     effectivePrompt: normalized,
                     requestID: requestID,
-                    summary: response.assistantMessage
+                    summary: response.assistantMessage,
+                    executionTrace: result.trace
                 ))
             }
             let outcome = try execute(validated, requestID: requestID)
@@ -85,7 +94,7 @@ final class LedgerAgent {
                 message: response.assistantMessage,
                 outcome: .completed,
                 transactionIDs: createdTransactionIDs(in: outcome),
-                rawAPIResponse: response.rawAPIResponse
+                rawAPIResponse: result.trace.rawOutput
             )
             return outcome
         } catch {
@@ -95,7 +104,7 @@ final class LedgerAgent {
                 effectivePrompt: normalized,
                 message: error.localizedDescription,
                 outcome: .failed,
-                rawAPIResponse: (error as? AIProviderError)?.rawAPIResponse ?? capturedRawAPIResponse
+                rawAPIResponse: (error as? AIProviderError)?.rawAPIResponse ?? capturedTrace?.rawOutput
             )
             throw error
         }
@@ -116,7 +125,7 @@ final class LedgerAgent {
             message: pending.response.assistantMessage,
             outcome: .completed,
             transactionIDs: createdTransactionIDs(in: outcome),
-            rawAPIResponse: pending.response.rawAPIResponse
+            rawAPIResponse: pending.executionTrace.rawOutput
         )
         return outcome
     }
@@ -244,20 +253,6 @@ final class LedgerAgent {
         )
     }
 
-    private func makeProvider() throws -> any AIProvider {
-        if settings.providerMode == .demo { return MockAIProvider() }
-        guard let url = URL(string: settings.baseURL), url.scheme == "https" else {
-            throw AIProviderError.invalidConfiguration
-        }
-        guard let apiKey = try keychain.read(account: "api-key"), !apiKey.isEmpty else {
-            throw AIProviderError.missingAPIKey
-        }
-        return DeepSeekProvider(configuration: DeepSeekConfiguration(
-            baseURL: url,
-            model: settings.modelName,
-            apiKey: apiKey
-        ))
-    }
 }
 
 private extension String {

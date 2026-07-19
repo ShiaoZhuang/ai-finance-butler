@@ -7,9 +7,13 @@ struct TestLedger {
     let container: ModelContainer
     let repository: SwiftDataLedgerRepository
     let settings: AppSettings
+    let providerRegistry: AIProviderRegistry
     let agent: LedgerAgent
 
-    init() throws {
+    init(
+        providerMode: ProviderSelection = .demo,
+        registrations: [AIProviderRegistry.Registration]? = nil
+    ) throws {
         container = try ModelContainerFactory.make(inMemory: true)
         repository = SwiftDataLedgerRepository(context: container.mainContext)
         try CategoryCatalog.seedIfNeeded(in: container.mainContext)
@@ -17,8 +21,11 @@ struct TestLedger {
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         settings = AppSettings(defaults: defaults)
-        settings.providerMode = .demo
-        agent = LedgerAgent(repository: repository, settings: settings, keychain: KeychainStore(service: suite))
+        settings.providerMode = providerMode
+        providerRegistry = AIProviderRegistry(registrations: registrations ?? [
+            .init(selection: .demo) { MockAIProvider() }
+        ])
+        agent = LedgerAgent(repository: repository, settings: settings, providerRegistry: providerRegistry)
     }
 
     func category(_ name: String, kind: TransactionKind = .expense) throws -> LedgerCategory {
