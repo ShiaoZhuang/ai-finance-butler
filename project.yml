@@ -10,6 +10,16 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: "26.0"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+packages:
+  mlx-swift-lm:
+    url: https://github.com/ml-explore/mlx-swift-lm
+    exactVersion: 3.31.4
+  swift-huggingface:
+    url: https://github.com/huggingface/swift-huggingface
+    exactVersion: 0.9.0
+  swift-transformers:
+    url: https://github.com/huggingface/swift-transformers
+    exactVersion: 1.3.0
 targets:
   AIFinanceButler:
     type: application
@@ -30,6 +40,36 @@ targets:
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: 1.0.0
         CODE_SIGN_STYLE: Automatic
+  LocalAIM0Probe:
+    type: application
+    platform: iOS
+    sources:
+      - path: M0LocalAIProbe
+    dependencies:
+      - package: mlx-swift-lm
+        product: MLXLLM
+      - package: mlx-swift-lm
+        product: MLXLMCommon
+      - package: mlx-swift-lm
+        product: MLXHuggingFace
+      - package: swift-huggingface
+        product: HuggingFace
+      - package: swift-transformers
+        product: Tokenizers
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.aifinancebutler.m0-probe
+        PRODUCT_NAME: LocalAIM0Probe
+        INFOPLIST_KEY_CFBundleDisplayName: "M0 Local AI Probe"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG M0_LOCAL_AI_PROBE
   AIFinanceButlerTests:
     type: bundle.unit-test
     platform: iOS
@@ -67,3 +107,9 @@ schemes:
       targets:
         - AIFinanceButlerTests
         - AIFinanceButlerUITests
+  LocalAIM0Probe:
+    build:
+      targets:
+        LocalAIM0Probe: all
+    run:
+      config: Debug

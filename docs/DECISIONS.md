@@ -31,3 +31,7 @@ Provider 只返回 DTO，不拿 Repository 或 ModelContext。模型输出必须
 ## D-008 验收设备
 
 本机存在 iPhone Air（iOS 26.3.1），因此未使用近似机型。构建、11 个单元测试、1 个 UI 端到端测试和两张视觉截图均基于该环境。
+
+## D-009 M0.1 本地模型候选
+
+2026-07-20 用户明确批准启动 M0.1，使用固定 revision `93760be4f1f69842a46bc13dbdc0f19e291392a3` 的 `mlx-community/Qwen3.5-2B-MLX-4bit`，与 M0 的 0.8B 4-bit 基线运行完全相同的 10 条中文记账语料、提示词、生成参数、schema 和语义/安全断言。三轮结果均为 10/10 schema、9/10 语义/安全；第三轮在飞行模式关闭 Wi-Fi/蜂窝、USB 有线连接下由 cached-only 路径完成。M0 Exit Criteria 全部通过。用户认可当前 2B 表现并确认其为 V2 首选本地模型；是否默认启用仍由后续 `ProviderSelection` 与产品设置策略决定。M1 作为下一里程碑独立启动。

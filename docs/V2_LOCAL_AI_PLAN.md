@@ -493,16 +493,16 @@ Latency: total / first token / tokens per second
 
 目标：在 iPhone 17 Pro Max 上证明候选模型真的能下载、加载并输出受约束的中文结构，而不是先造大量 UI。
 
-- [ ] 记录 `xcodebuild -version`、设备 iOS 版本、可用空间与物理内存。
-- [ ] 使用 Xcode 27 SDK 验证 iOS 26 deployment + iOS 27 availability 编译策略。
-- [ ] 固定 `mlx-swift-lm` tag/revision 和完整 dependency graph。
-- [ ] 通过 Hugging Face API 解析候选模型的完整 revision SHA、文件列表、大小和 license。
-- [ ] 验证 Qwen3.5-0.8B 在该版本 `mlx-swift-lm` 中能按 text-only 加载。
-- [ ] 建立最小 Debug-only probe，不接 SwiftData，不修改正式 provider。
-- [ ] 在 iOS 26 direct MLX 路径运行 10 条中文记账 prompt。
+- [x] 记录 `xcodebuild -version`、设备 iOS 版本、可用空间与物理内存。
+- [x] 使用 Xcode 27 SDK 验证 iOS 26 deployment + iOS 27 availability 编译策略。
+- [x] 固定 `mlx-swift-lm` tag/revision 和完整 dependency graph。
+- [x] 通过 Hugging Face API 解析候选模型的完整 revision SHA、文件列表、大小和 license。
+- [x] 验证 Qwen3.5-0.8B 在该版本 `mlx-swift-lm` 中能按 text-only 加载。
+- [x] 建立最小 Debug-only probe，不接 SwiftData，不修改正式 provider。
+- [x] 在 iOS 26 direct MLX 路径运行 10 条中文记账 prompt。
 - [ ] 如果设备升级到 iOS 27，再运行 `MLXFoundationModels + @Generable` 对照。
-- [ ] 记录冷加载、首 token、总耗时、峰值内存、实际磁盘占用和原始输出。
-- [ ] 把结果写入 `docs/V2_M0_SPIKE_RESULTS.md`。
+- [x] 记录冷加载、首 token、总耗时、峰值内存、实际磁盘占用和原始输出。
+- [x] 把结果写入 `docs/V2_M0_SPIKE_RESULTS.md`。
 
 至少包含的 smoke prompts：
 
@@ -527,6 +527,8 @@ Exit Criteria：
 - 得到准确内存/延迟数据和明确的继续/换模型结论。
 
 若失败：停止 M1-M8，实现者在结果文档中比较 8-bit、QAT 4-bit 或 2B 候选，但不得静默替换产品模型。
+
+执行状态（2026-07-20）：初始 0.8B 4-bit 未通过；用户批准后，M0.1 的固定 revision 2B 4-bit 三轮真机结果均为 10/10 schema、9/10 语义/安全。cached-only 路径、Instruments footprint，以及飞行模式关闭 Wi-Fi/蜂窝后的 USB 真机复跑均已完成。**M0 PASS**；按照一次只完成一个里程碑的规则，M1 尚未启动。详见 `docs/V2_M0_SPIKE_RESULTS.md`。
 
 建议提交：`spike(v2): validate qwen local inference on device`
 
