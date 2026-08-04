@@ -563,15 +563,17 @@ Exit Criteria：可从设置 Debug 入口下载到 ready、重启后仍识别、
 
 ### M3 — 统一生成 Schema 和 Prompt V2
 
-- [ ] 新增 `GeneratedLedgerResponse` / `GeneratedLedgerOperation`。
-- [ ] 建立其到 `AgentResponseDTO` 的纯函数 mapper。
-- [ ] iOS 26 使用 `MLXGuidedGeneration` JSON Schema。
-- [ ] iOS 27 使用 `@Generable`，并验证字段语义一致。
-- [ ] 新建短中文 Prompt V2 与 prompt version。
-- [ ] 建立至少 100 条中文评测语料，覆盖单笔、多笔、收入、相对日期、追问、修改、删除、中文金额、商户、否定和注入。
-- [ ] 为 mapper、schema、日期/金额边界写单元测试。
+- [x] 新增 `GeneratedLedgerResponse` / `GeneratedLedgerOperation`。
+- [x] 建立其到 `AgentResponseDTO` 的纯函数 mapper。
+- [x] iOS 26 使用 `MLXGuidedGeneration` JSON Schema。
+- [x] iOS 27 使用 `@Generable`，并验证字段语义一致。
+- [x] 新建短中文 Prompt V2 与 prompt version。
+- [x] 建立至少 100 条中文评测语料，覆盖单笔、多笔、收入、相对日期、追问、修改、删除、中文金额、商户、否定和注入。
+- [x] 为 mapper、schema、日期/金额边界写单元测试。
 
 Exit Criteria：两条 engine 路径输出同一 DTO 形状；所有生成结果仍经过 V1 Validator；prompt/schema 有显式版本号。
+
+执行状态（2026-08-04）：**M3 PASS（自动化）**。`GeneratedLedgerResponse`（Codable，扁平字段）与 `GeneratedLedgerMapper` 纯函数映射已完成，`category_name`/别名确定性解析为分类 UUID，create 缺日期兜底为当前时间，op_id 自动生成，schema 版本不匹配直接拒绝。`LedgerGenerationJSONSchema`（draft-07，intent/action/type 枚举 + 金额 pattern）已固定；iOS 27 `@Generable + @Guide` 对照类型在 Xcode 27 beta（27A5218g）编译通过，Xcode 26.3 回归通过。`LocalLedgerPrompt`（`ledger-local-1.0`，max output 768 tokens）与 V1 的 DeepSeek prompt 完全独立。110 条中文评测语料覆盖 11 个要求类别；语料完整性、mapper、schema、prompt 共 24 个新单元测试，全量 61/61 通过。详见 `docs/V2_M3_RESULTS.md`。
 
 建议提交：`feat(local-ai): add guided ledger generation schema`
 
