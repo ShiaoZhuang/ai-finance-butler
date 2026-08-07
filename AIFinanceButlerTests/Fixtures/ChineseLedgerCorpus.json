@@ -1,6 +1,6 @@
 {
   "corpus_version": "1.0",
-  "prompt_version": "ledger-local-1.0",
+  "prompt_version": "ledger-local-1.1",
   "schema_version": "1.0",
   "notes": "金额为普通十进制字符串，评测时按去除尾零后的数值比较；数组按 operation 顺序。",
   "entries": [

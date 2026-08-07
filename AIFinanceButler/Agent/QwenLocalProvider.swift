@@ -8,12 +8,18 @@ struct QwenLocalProvider: AIProvider {
 
     func interpret(text: String, context: AgentContext, requestID: UUID) async throws -> ProviderExecutionResult {
         let startedAt = Date()
+        // 本地输入增强：中文金额转写 + 相对日期展开，降低小模型识别负担（不影响显示与对话记录原文）。
+        let normalizedText = LocalInputEnhancer.enhance(
+            text,
+            now: context.now,
+            timeZone: TimeZone(identifier: context.timeZoneIdentifier) ?? .current
+        )
         let systemPrompt = LocalLedgerPrompt.systemPrompt(context: context)
         let generation: LocalGenerationResult
         do {
             generation = try await runtime.generate(
                 systemPrompt: systemPrompt,
-                userInput: text,
+                userInput: normalizedText,
                 manifest: manifest
             )
         } catch let error as LocalInferenceError {
