@@ -579,15 +579,17 @@ Exit Criteria：两条 engine 路径输出同一 DTO 形状；所有生成结果
 
 ### M4 — QwenLocalProvider 端到端接入
 
-- [ ] 实现 `MLXDirectEngine`（iOS 26）。
+- [x] 实现 `MLXDirectEngine`（iOS 26）。
 - [ ] 实现 `MLXFoundationEngine`（iOS 27）。
-- [ ] 实现 `QwenLocalProvider` 的 engine 选择与 trace。
-- [ ] 实现 `LocalRuntimeCoordinator` load/prewarm/generate/unload/cancel。
-- [ ] 把 provider 注册进 `AIProviderRegistry`。
-- [ ] 与现有澄清、确认、撤销/反撤销、对话记录流程接通。
+- [x] 实现 `QwenLocalProvider` 的 engine 选择与 trace。
+- [x] 实现 `LocalRuntimeCoordinator` load/prewarm/generate/unload/cancel。
+- [x] 把 provider 注册进 `AIProviderRegistry`。
+- [x] 与现有澄清、确认、撤销/反撤销、对话记录流程接通。
 - [ ] 物理设备飞行模式完成一笔和多笔入账。
 
 Exit Criteria：完成本文第 14 节的离线 Definition of Done；本地失败不静默走云端；UI 全程不阻塞主线程。
+
+执行状态（2026-08-05）：**M4 自动化 PASS，真机验收待用户执行**。`MLXDirectEngine`（iOS 26，手工 tokenizer 桥接，不依赖宏）与 `LocalRuntimeCoordinator`（串行生成、取消、删除前 unload）完成；`QwenLocalProvider` 已注册进 Registry（availability 检查安装状态，未安装抛 `localUnavailable`，自动模式正确回退）。App target 经 project.yml 链接 MLXLLM/MLXLMCommon/Tokenizers，模拟器与真机（arm64）构建均成功。新增 12 个单元测试（provider 映射/trace/失败路径、runtime 串行/取消/删除），全量 73/73 通过。UI 回归受既有键盘「发送」歧义（M2 iOS 27 注记同一问题）与两条用户手势用例影响，与 M4 代码无关。iOS 27 的 `MLXFoundationEngine` 仍受稳定依赖未导出 `MLXFoundationModels` 阻塞（见 M0/M3 结论）。真机飞行模式步骤见 `docs/V2_M4_RESULTS.md`。
 
 建议提交：`feat(local-ai): connect qwen provider end to end`
 

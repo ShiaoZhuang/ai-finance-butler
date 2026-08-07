@@ -26,6 +26,13 @@ targets:
     platform: iOS
     sources:
       - path: AIFinanceButler
+    dependencies:
+      - package: mlx-swift-lm
+        product: MLXLLM
+      - package: mlx-swift-lm
+        product: MLXLMCommon
+      - package: swift-transformers
+        product: Tokenizers
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.aifinancebutler.dev

@@ -84,6 +84,7 @@ enum AIProviderError: LocalizedError, Equatable {
     case rejected(Int, rawResponse: String? = nil, trace: ProviderExecutionTrace? = nil)
     case emptyContent(rawResponse: String? = nil, trace: ProviderExecutionTrace? = nil)
     case malformedResponse(rawResponse: String? = nil, trace: ProviderExecutionTrace? = nil)
+    case localUnavailable(String, trace: ProviderExecutionTrace? = nil)
 
     var errorDescription: String? {
         switch self {
@@ -93,6 +94,7 @@ enum AIProviderError: LocalizedError, Equatable {
         case .rejected(let code, _, _): "AI 服务暂时不可用（\(code)）"
         case .emptyContent: "AI 没有返回可用结果，请重试"
         case .malformedResponse: "AI 返回格式无法识别，请重试或手动记账"
+        case .localUnavailable(let message, _): "本地 AI 不可用：\(message)"
         }
     }
 
@@ -111,7 +113,8 @@ enum AIProviderError: LocalizedError, Equatable {
         case .transport(_, let trace),
              .rejected(_, _, let trace),
              .emptyContent(_, let trace),
-             .malformedResponse(_, let trace):
+             .malformedResponse(_, let trace),
+             .localUnavailable(_, let trace):
             trace
         case .missingAPIKey, .invalidConfiguration:
             nil
@@ -128,6 +131,8 @@ enum AIProviderError: LocalizedError, Equatable {
             .emptyContent(rawResponse: rawResponse, trace: trace)
         case .malformedResponse(let rawResponse, _):
             .malformedResponse(rawResponse: rawResponse, trace: trace)
+        case .localUnavailable(let message, _):
+            .localUnavailable(message, trace: trace)
         case .missingAPIKey, .invalidConfiguration:
             self
         }
