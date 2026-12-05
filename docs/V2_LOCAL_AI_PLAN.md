@@ -549,15 +549,17 @@ Exit Criteria：现有单元/UI 测试全绿；选择 DeepSeek/Mock 的业务行
 
 ### M2 — 本地模型目录、下载与存储状态机
 
-- [ ] 实现 `LocalModelManifest` / `LocalModelCatalog`。
-- [ ] 实现 `LocalModelStore` 和严格路径校验。
-- [ ] 实现 `LocalModelManager` actor 与完整状态机。
-- [ ] 接入 Hugging Face artifact source，固定 revision。
-- [ ] 实现下载进度、取消、恢复、校验、原子安装和删除。
-- [ ] 实现存储空间检查和准确占用统计。
-- [ ] 给下载服务使用 mock URLProtocol/临时目录做单元测试。
+- [x] 实现 `LocalModelManifest` / `LocalModelCatalog`。
+- [x] 实现 `LocalModelStore` 和严格路径校验。
+- [x] 实现 `LocalModelManager` actor 与完整状态机。
+- [x] 接入 Hugging Face artifact source，固定 revision。
+- [x] 实现下载进度、取消、恢复、校验、原子安装和删除。
+- [x] 实现存储空间检查和准确占用统计。
+- [x] 给下载服务使用 mock URLProtocol/临时目录做单元测试。
 
 Exit Criteria：可从设置 Debug 入口下载到 ready、重启后仍识别、校验失败不安装、取消可恢复、删除只删除目标模型。
+
+执行状态（2026-07-20）：**M2 PASS（自动化与 Debug 入口）**。生产 catalog 已固定用户认可的 2B revision 及 10 个文件的大小/SHA-256；Debug 入口、断点恢复、严格路径、同卷原子安装、重启识别、容量与占用、定向删除均完成。冻结版 37/37 单元测试通过，M2 隔离套件 13/13 通过。真实 1.7 GB 网络全量下载未在本里程碑重复执行；M0 已验证同 revision 权重，M4 将完成正式 provider 真机闭环。详见 `docs/V2_M2_RESULTS.md`。
 
 建议提交：`feat(local-ai): add downloadable model asset manager`
 

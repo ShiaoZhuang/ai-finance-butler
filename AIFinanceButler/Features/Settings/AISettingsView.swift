@@ -31,6 +31,15 @@ struct AISettingsView: View {
                     }.disabled(testing || apiKey.isEmpty)
                 }
             }
+#if DEBUG
+            Section("本地模型 Debug") {
+                NavigationLink {
+                    LocalModelDebugView()
+                } label: {
+                    Label("Qwen 模型下载与校验", systemImage: "shippingbox")
+                }
+            }
+#endif
             Section("确认策略") {
                 Text("只有 schema 可解析、金额和日期合法、分类存在且类型一致、目标账目存在时才可能自动入账。删除始终要求确认；置信度本身不是放行依据。")
                     .font(.footnote).foregroundStyle(.secondary)

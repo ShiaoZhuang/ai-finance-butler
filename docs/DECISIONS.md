@@ -39,3 +39,9 @@ Provider 只返回 DTO，不拿 Repository 或 ModelContext。模型输出必须
 ## D-010 Provider 选择与云端回退默认值
 
 2026-07-20，M1 将 `ProviderMode` 扩展为 `automatic / localQwen / appleSystem / deepSeek / demo`。已有 UserDefaults 中合法的 `demo`、`deepSeek` 原值保持选择不变；无旧值的新安装使用 `automatic`。`automatic` 默认只尝试本地 Qwen 和 Apple 系统模型，只有用户显式开启后才把 DeepSeek 加入候选；手动选择本地 provider 时，即使允许自动云端回退也不会静默上传。Mock 永远不参与真实自动选择。
+
+## D-011 M2 模型下载与安装控制面
+
+2026-07-20，生产 `LocalModelCatalog` 直接采用用户已认可的 2B 候选，而不保留计划初稿中的 0.8B：固定 `mlx-community/Qwen3.5-2B-MLX-4bit` revision `93760be4f1f69842a46bc13dbdc0f19e291392a3`、10 个运行时文件及 1,749,079,691 bytes 的逐文件 SHA-256 清单。
+
+M2 的 Hugging Face MVP source 使用文件级 `URLSessionDataDelegate`，没有把 Manager 耦合到 MLX 自带 downloader。原因是本阶段必须同时具备确定的 Range 恢复、逐文件固定哈希、最大响应大小、mock `URLProtocol`、明确取消语义和同卷原子安装；`ModelArtifactSource` 边界仍允许 M7 无感替换为 Background Assets。安装前采用“剩余下载 + 声明安装 + 512 MiB”保守容量门槛。自动化测试只使用微型假模型；真实 1.7 GB 全量下载不作为普通 CI 测试。
