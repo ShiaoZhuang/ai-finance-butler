@@ -2,6 +2,8 @@
 
 一个面向 iPhone 的本地优先个人记账 App：用户在明细页底部自然地描述一笔收支，AI 只负责生成结构化候选操作；本地校验器验证金额、日期、分类与目标账目后，仓储才会写入 SwiftData。应用中文名为 **AI财务管家**，产品内原创名称为 **账舟**。
 
+`main` 是稳定的云端 API 版。真实自然语言记账通过 DeepSeek API，内置演示模式只用于体验界面和测试。Qwen、MLX 及性能评测集中在 `v2/local-ai` 实验分支。
+
 ## 当前范围
 
 - 明细：月份切换、月收入/支出/结余、按日分组、搜索、收支筛选、对话记录、手动增改删。
@@ -32,6 +34,7 @@ Domain（SwiftData V3 schema / 分为单位的金额真值）
 - Deployment Target：iOS 26.0。
 - 实际验收设备：iPhone 17 Pro Max 与 iPhone Air，iOS 26.3.1。
 - 工程由 `xcodegen` 生成，已提交生成好的 `.xcodeproj`。
+- 真机运行时，在 Xcode 的 Signing & Capabilities 选择自己的开发团队。
 
 ```bash
 open AIFinanceButler.xcodeproj
@@ -82,7 +85,7 @@ App 显示名和 Bundle ID 的唯一配置入口在 `project.yml`：
 
 截至 2026-07-19，默认模型为 `deepseek-v4-flash`，请求 `POST /chat/completions`，开启 `response_format: {"type":"json_object"}` 与非思考模式。网络错误、429 和 5xx 采用有限指数退避；4xx 配置错误不盲目重试；同一 `clientRequestID` 不会重复写账。
 
-客户端直连只适合个人开发。公开发布必须使用服务端代理，契约和威胁边界见 [BACKEND_PROXY.md](docs/BACKEND_PROXY.md)。
+本仓库供源码构建和个人测试，使用自己的 API Key。面向用户分发 App 时，服务端代理的契约和威胁边界见 [BACKEND_PROXY.md](docs/BACKEND_PROXY.md)。
 
 ## 数据与隐私
 
