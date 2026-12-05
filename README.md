@@ -2,7 +2,9 @@
 
 一个面向 iPhone 的本地优先个人记账 App：用户在明细页底部自然地描述一笔收支，AI 只负责生成结构化候选操作；本地校验器验证金额、日期、分类与目标账目后，仓储才会写入 SwiftData。应用中文名为 **AI财务管家**，产品内原创名称为 **账舟**。
 
-V1 已在 `main` 结束；V2 正在 `v2/local-ai` 分支启动，目标是通过可按需下载的 Qwen MLX 模型实现离线中文结构化记账，并与 Apple Foundation Models 和 DeepSeek 共用 provider 管理。完整交接计划见 [V2 本地 AI 全流程实施计划](docs/V2_LOCAL_AI_PLAN.md)。
+`v2/local-ai` 是本地推理实验分支。稳定云端 API 版在 `main`。本分支包含 Qwen 模型下载、离线推理、评测和 Debug 性能记录。完整交接计划见 [V2 本地 AI 全流程实施计划](docs/V2_LOCAL_AI_PLAN.md)。
+
+在 Debug 启动参数中加入 `-localAIPerformance`，可在系统日志的 `LocalAIPerformance` 类别查看加载、Prefill/Decode 吞吐、提交延迟和热状态。历史报告中的提交编号对应当时的内部记录。
 
 ## 当前范围
 
@@ -34,6 +36,7 @@ Domain（SwiftData V3 schema / 分为单位的金额真值）
 - Deployment Target：iOS 26.0。
 - 实际验收设备：iPhone 17 Pro Max 与 iPhone Air，iOS 26.3.1。
 - 工程由 `xcodegen` 生成，已提交生成好的 `.xcodeproj`。
+- 真机运行时，在 Xcode 的 Signing & Capabilities 选择自己的开发团队。
 
 ```bash
 open AIFinanceButler.xcodeproj
