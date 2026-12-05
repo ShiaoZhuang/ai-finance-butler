@@ -1,4 +1,7 @@
 import Foundation
+#if DEBUG
+import OSLog
+#endif
 
 @MainActor
 final class LedgerAgent {
@@ -18,6 +21,19 @@ final class LedgerAgent {
         requestID: UUID = UUID(),
         now: Date = .now
     ) async throws -> AgentOutcome {
+#if DEBUG
+        let benchmarkStart = ContinuousClock.now
+        var logLocalSubmission = false
+        var benchmarkOutcome = "failed"
+        defer {
+            if logLocalSubmission {
+                let elapsed = LocalAIPerformanceLog.milliseconds(since: benchmarkStart)
+                LocalAIPerformanceLog.logger.notice("""
+                    ledger_submit submit_ms=\(elapsed, privacy: .public) outcome=\(benchmarkOutcome, privacy: .public)
+                    """)
+            }
+        }
+#endif
         let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let recordedInput = displayInput?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? normalized
         guard !normalized.isEmpty else { return .noAction(message: "先说说刚刚发生了什么") }
@@ -31,6 +47,9 @@ final class LedgerAgent {
                 selection: settings.providerMode,
                 fallbackPolicy: settings.fallbackPolicy
             )
+#if DEBUG
+            logLocalSubmission = LocalAIPerformanceLog.enabled && resolution.selection == .localQwen
+#endif
             let result = try await resolution.provider.interpret(
                 text: normalized,
                 context: context,
@@ -38,6 +57,9 @@ final class LedgerAgent {
             )
             let response = result.response
             capturedTrace = result.trace
+#if DEBUG
+            benchmarkOutcome = response.intent.rawValue
+#endif
             if response.intent == .clarify {
                 let question = response.clarificationQuestion ?? "请补充这笔账的金额"
                 try? retainConversation(
@@ -69,6 +91,9 @@ final class LedgerAgent {
                 || !settings.automaticPosting
                 || response.overallConfidence < 0.75
             if requiresConfirmation {
+#if DEBUG
+                benchmarkOutcome = "needs_confirmation"
+#endif
                 try? retainConversation(
                     requestID,
                     input: recordedInput,
@@ -98,6 +123,9 @@ final class LedgerAgent {
             )
             return outcome
         } catch {
+#if DEBUG
+            benchmarkOutcome = error is CancellationError ? "cancelled" : "failed"
+#endif
             try? retainConversation(
                 requestID,
                 input: recordedInput,

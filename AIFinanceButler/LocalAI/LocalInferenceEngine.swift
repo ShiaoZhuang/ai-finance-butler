@@ -1,4 +1,17 @@
 import Foundation
+#if DEBUG
+import OSLog
+
+enum LocalAIPerformanceLog {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("-localAIPerformance")
+    static let logger = Logger(subsystem: "com.example.aifinancebutler.dev", category: "LocalAIPerformance")
+
+    static func milliseconds(since start: ContinuousClock.Instant) -> Double {
+        let duration = start.duration(to: .now).components
+        return Double(duration.seconds) * 1_000 + Double(duration.attoseconds) / 1e15
+    }
+}
+#endif
 
 /// 一次本地生成的执行结果，供 trace 与 ProviderExecutionTrace 使用。
 struct LocalGenerationResult: Sendable, Equatable {

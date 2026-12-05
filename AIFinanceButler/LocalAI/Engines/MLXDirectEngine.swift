@@ -2,6 +2,9 @@ import Foundation
 import MLXLLM
 import MLXLMCommon
 import Tokenizers
+#if DEBUG
+import OSLog
+#endif
 
 /// iOS 26 兼容路径：直接使用 mlx-swift-lm 的 `LLMModelFactory` 从本地目录加载并生成。
 /// 不使用 `#huggingFaceTokenizerLoader()` 宏（避免 CLI 构建的 macro 校验要求），
@@ -15,16 +18,28 @@ actor MLXDirectEngine: LocalInferenceEngine {
         guard FileManager.default.fileExists(atPath: modelDirectory.path) else {
             throw LocalInferenceError.modelDirectoryMissing(modelDirectory.path)
         }
+#if DEBUG
+        let loadStarted = ContinuousClock.now
+#endif
         let container = try await LLMModelFactory.shared.loadContainer(
             from: modelDirectory,
             using: TransformersTokenizerLoader()
         )
         self.container = container
+#if DEBUG
+        if LocalAIPerformanceLog.enabled {
+            let loadMS = LocalAIPerformanceLog.milliseconds(since: loadStarted)
+            LocalAIPerformanceLog.logger.notice("model_loaded load_ms=\(loadMS, privacy: .public)")
+        }
+#endif
     }
 
     func generate(systemPrompt: String, userInput: String) async throws -> LocalGenerationResult {
         guard let container else { throw LocalInferenceError.notLoaded }
         let startedAt = ContinuousClock.now
+#if DEBUG
+        let thermalStart = ProcessInfo.processInfo.thermalState.rawValue
+#endif
         let input = UserInput(
             chat: [
                 .system(systemPrompt),
@@ -33,6 +48,9 @@ actor MLXDirectEngine: LocalInferenceEngine {
             additionalContext: ["enable_thinking": false]
         )
         let prepared = try await container.prepare(input: input)
+#if DEBUG
+        let inputPreparationMS = LocalAIPerformanceLog.milliseconds(since: startedAt)
+#endif
         let parameters = GenerateParameters(
             maxTokens: LocalLedgerPrompt.maxOutputTokens,
             temperature: 0,
@@ -59,7 +77,7 @@ actor MLXDirectEngine: LocalInferenceEngine {
                 break
             }
         }
-        return LocalGenerationResult(
+        let result = LocalGenerationResult(
             output: output,
             inputTokenCount: completionInfo?.promptTokenCount,
             outputTokenCount: completionInfo?.generationTokenCount,
@@ -67,9 +85,29 @@ actor MLXDirectEngine: LocalInferenceEngine {
             timeToFirstTokenMilliseconds: timeToFirstTokenMilliseconds,
             tokensPerSecond: completionInfo?.tokensPerSecond
         )
+#if DEBUG
+        if LocalAIPerformanceLog.enabled, let info = completionInfo {
+            let thermalEnd = ProcessInfo.processInfo.thermalState.rawValue
+            let stopReason = String(describing: info.stopReason)
+            LocalAIPerformanceLog.logger.notice("""
+                generation input_tokens=\(info.promptTokenCount, privacy: .public) output_tokens=\(info.generationTokenCount, privacy: .public) \
+                input_prepare_ms=\(inputPreparationMS, privacy: .public) prefill_ms=\(info.promptTime * 1_000, privacy: .public) \
+                prefill_tps=\(info.promptTokensPerSecond, privacy: .public) first_text_ms=\(result.timeToFirstTokenMilliseconds ?? -1, privacy: .public) \
+                decode_ms=\(info.generateTime * 1_000, privacy: .public) decode_tps=\(info.tokensPerSecond, privacy: .public) \
+                generation_ms=\(result.latencyMilliseconds, privacy: .public) thermal_start=\(thermalStart, privacy: .public) \
+                thermal_end=\(thermalEnd, privacy: .public) stop=\(stopReason, privacy: .public)
+                """)
+        }
+#endif
+        return result
     }
 
     func unload() async {
+#if DEBUG
+        if LocalAIPerformanceLog.enabled, container != nil {
+            LocalAIPerformanceLog.logger.notice("model_unloaded")
+        }
+#endif
         container = nil
     }
 }
